@@ -1,6 +1,8 @@
 # EasyPixelMap
 
 A lightweight, dockable **Adobe After Effects** ScriptUI panel that generates pixel-exact, animated colour test grids / pixel maps for any custom **X × Y** resolution — built for LED walls, multi-screen arrays, projection mapping, and broadcast display testing.
+ 
+**[Try the Live Demo & Download →](https://gregj.ca/products/easypixelmap/)**
 
 ![EasyPixelMap running live on an LED video wall](assets/led-wall-live.jpg)
 

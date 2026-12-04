@@ -19,6 +19,7 @@
     var SCRIPT_NAME = "EasyPixelMap";
     var FONT_NAME = "HelveticaNeue-CondensedBold";
     var ASSETS_FOLDER_NAME = "EasyPixelMap Assets";
+    var BEZEL_LAYER_NAME = "Screen Array Bezels (Guide)";
 
     // ---------- Colour Helpers ----------
 
@@ -447,8 +448,149 @@
         }
     }
 
+    // ---------- Screen Array Bezel Guides ----------
+
+    function removeExistingBezelLayer(comp) {
+        for (var i = comp.numLayers; i >= 1; i--) {
+            var lyr = comp.layer(i);
+            if (lyr.name === BEZEL_LAYER_NAME) {
+                lyr.locked = false;
+                lyr.remove();
+            }
+        }
+    }
+
+    function clearScreenArrayGuides(comp) {
+        if (!comp || !(comp instanceof CompItem)) {
+            throw new Error("Please select or open a composition first.");
+        }
+        app.beginUndoGroup("Clear Screen Array Guides");
+        try {
+            if (comp.guides && typeof comp.removeGuide === "function") {
+                while (comp.guides.length > 0) {
+                    comp.removeGuide(0);
+                }
+            }
+            removeExistingBezelLayer(comp);
+        } finally {
+            app.endUndoGroup();
+        }
+    }
+
+    function addScreenArrayGuides(comp, opts) {
+        if (!comp || !(comp instanceof CompItem)) {
+            throw new Error("Please select or open a composition first.");
+        }
+        if (typeof comp.addGuide !== "function") {
+            throw new Error("Native guides require After Effects CC 2019 (16.1) or newer.");
+        }
+
+        var cols = Math.max(1, Math.round(Number(opts.screensX) || 1));
+        var rows = Math.max(1, Math.round(Number(opts.screensY) || 1));
+        var scrW = Number(opts.screenW);
+        var scrH = Number(opts.screenH);
+        var gapX = Math.max(0, Number(opts.bezelX) || 0);
+        var gapY = Math.max(0, Number(opts.bezelY) || 0);
+        var showOverlay = (opts.showOverlay !== undefined) ? !!opts.showOverlay : true;
+
+        if (isNaN(scrW) || scrW <= 0 || isNaN(scrH) || scrH <= 0) {
+            throw new Error("Screen W and Screen H must be greater than 0.");
+        }
+
+        var totalPhysW = cols * scrW + (cols - 1) * gapX;
+        var totalPhysH = rows * scrH + (rows - 1) * gapY;
+        var pxPerUnitX = comp.width / totalPhysW;
+        var pxPerUnitY = comp.height / totalPhysH;
+        var bezelPxX = gapX * pxPerUnitX;
+        var bezelPxY = gapY * pxPerUnitY;
+
+        app.beginUndoGroup("Add Screen Array Guides (" + cols + "x" + rows + ")");
+        try {
+            // Clear existing guides & bezel overlay before adding fresh ones
+            while (comp.guides.length > 0) {
+                comp.removeGuide(0);
+            }
+            removeExistingBezelLayer(comp);
+
+            var guideCount = 0;
+            var overlayLayer = null;
+            if (showOverlay && ((cols > 1 && gapX > 0) || (rows > 1 && gapY > 0))) {
+                overlayLayer = comp.layers.addShape();
+                overlayLayer.name = BEZEL_LAYER_NAME;
+                overlayLayer.guideLayer = true;
+                overlayLayer.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+            }
+
+            // Vertical guides (orientationType 1 = vertical)
+            for (var c = 1; c < cols; c++) {
+                var xStart = (c * scrW + (c - 1) * gapX) * pxPerUnitX;
+                var xEnd = (c * scrW + c * gapX) * pxPerUnitX;
+                if (gapX > 0) {
+                    comp.addGuide(1, xStart);
+                    comp.addGuide(1, xEnd);
+                    guideCount += 2;
+                    if (overlayLayer) {
+                        addRectToShapeLayer(
+                            overlayLayer,
+                            "Bezel X " + c,
+                            (xStart + xEnd) / 2,
+                            comp.height / 2,
+                            Math.max(1, xEnd - xStart),
+                            comp.height,
+                            [1, 0.12, 0.28],
+                            55
+                        );
+                    }
+                } else {
+                    comp.addGuide(1, xStart);
+                    guideCount += 1;
+                }
+            }
+
+            // Horizontal guides (orientationType 0 = horizontal)
+            for (var r = 1; r < rows; r++) {
+                var yStart = (r * scrH + (r - 1) * gapY) * pxPerUnitY;
+                var yEnd = (r * scrH + r * gapY) * pxPerUnitY;
+                if (gapY > 0) {
+                    comp.addGuide(0, yStart);
+                    comp.addGuide(0, yEnd);
+                    guideCount += 2;
+                    if (overlayLayer) {
+                        addRectToShapeLayer(
+                            overlayLayer,
+                            "Bezel Y " + r,
+                            comp.width / 2,
+                            (yStart + yEnd) / 2,
+                            comp.width,
+                            Math.max(1, yEnd - yStart),
+                            [1, 0.12, 0.28],
+                            55
+                        );
+                    }
+                } else {
+                    comp.addGuide(0, yStart);
+                    guideCount += 1;
+                }
+            }
+
+            if (overlayLayer) {
+                overlayLayer.locked = true;
+            }
+
+            return {
+                guideCount: guideCount,
+                bezelPxX: bezelPxX,
+                bezelPxY: bezelPxY
+            };
+        } finally {
+            app.endUndoGroup();
+        }
+    }
+
     // Expose globally so scripts / automation can also invoke directly
     $.global.buildEasyPixelMap = buildEasyPixelMap;
+    $.global.addScreenArrayGuides = addScreenArrayGuides;
+    $.global.clearScreenArrayGuides = clearScreenArrayGuides;
 
     // ---------- Dockable ScriptUI Panel ----------
 
@@ -494,11 +636,121 @@
         var inpFps = rowStepFps.add("edittext", undefined, "60");
         inpFps.preferredSize.width = 64;
 
-        // Build Button & Status
+        // Build Button
         var btnBuild = win.add("button", undefined, "Build Pixel Map");
         btnBuild.preferredSize.height = 30;
+
+        // SCREEN ARRAY Panel
+        var arrPanel = win.add("panel", undefined, "SCREEN ARRAY");
+        arrPanel.orientation = "column";
+        arrPanel.alignChildren = ["fill", "top"];
+        arrPanel.spacing = 6;
+        arrPanel.margins = [8, 12, 8, 8];
+
+        var rowCount = arrPanel.add("group");
+        rowCount.orientation = "row";
+        rowCount.add("statictext", undefined, "TVs X:").preferredSize.width = 48;
+        var inpArrX = rowCount.add("edittext", undefined, "3");
+        inpArrX.preferredSize.width = 58;
+        rowCount.add("statictext", undefined, "TVs Y:").preferredSize.width = 48;
+        var inpArrY = rowCount.add("edittext", undefined, "2");
+        inpArrY.preferredSize.width = 58;
+
+        var rowDim = arrPanel.add("group");
+        rowDim.orientation = "row";
+        rowDim.add("statictext", undefined, "Scr W:").preferredSize.width = 48;
+        var inpScrW = rowDim.add("edittext", undefined, "1209.6");
+        inpScrW.preferredSize.width = 58;
+        inpScrW.helpTip = "Active width of one screen (mm or inches)";
+        rowDim.add("statictext", undefined, "Scr H:").preferredSize.width = 48;
+        var inpScrH = rowDim.add("edittext", undefined, "680.4");
+        inpScrH.preferredSize.width = 58;
+        inpScrH.helpTip = "Active height of one screen (same unit as Bezel)";
+
+        var rowBez = arrPanel.add("group");
+        rowBez.orientation = "row";
+        rowBez.add("statictext", undefined, "Bez X:").preferredSize.width = 48;
+        var inpBezX = rowBez.add("edittext", undefined, "3.5");
+        inpBezX.preferredSize.width = 58;
+        inpBezX.helpTip = "Total bezel-to-bezel gap horizontally (same unit as Scr W)";
+        rowBez.add("statictext", undefined, "Bez Y:").preferredSize.width = 48;
+        var inpBezY = rowBez.add("edittext", undefined, "3.5");
+        inpBezY.preferredSize.width = 58;
+        inpBezY.helpTip = "Total bezel-to-bezel gap vertically (same unit as Scr H)";
+
+        var chkOverlay = arrPanel.add("checkbox", undefined, "Shaded Bezel Guide Layer (non-rendering)");
+        chkOverlay.value = true;
+
+        var rowArrBtns = arrPanel.add("group");
+        rowArrBtns.orientation = "row";
+        rowArrBtns.alignChildren = ["fill", "center"];
+        rowArrBtns.spacing = 6;
+        var btnAddGuides = rowArrBtns.add("button", undefined, "Add Guides");
+        btnAddGuides.preferredSize.height = 26;
+        var btnClearGuides = rowArrBtns.add("button", undefined, "Clear Guides");
+        btnClearGuides.preferredSize.height = 26;
+
+        // Status Line
         var lblStatus = win.add("statictext", undefined, "Ready (30s seamless loop)");
         lblStatus.alignment = ["fill", "center"];
+
+        btnAddGuides.onClick = function () {
+            var comp = app.project ? app.project.activeItem : null;
+            if (!comp || !(comp instanceof CompItem)) {
+                alert("Please open or select a composition in After Effects first.");
+                return;
+            }
+            var sx = parseInt(inpArrX.text, 10);
+            var sy = parseInt(inpArrY.text, 10);
+            var sw = parseFloat(inpScrW.text);
+            var sh = parseFloat(inpScrH.text);
+            var bx = parseFloat(inpBezX.text);
+            var by = parseFloat(inpBezY.text);
+
+            if (isNaN(sx) || sx < 1 || isNaN(sy) || sy < 1) {
+                alert("Please enter valid screen counts (at least 1).");
+                return;
+            }
+            if (isNaN(sw) || sw <= 0 || isNaN(sh) || sh <= 0) {
+                alert("Please enter valid Screen W and Screen H dimensions.");
+                return;
+            }
+            if (isNaN(bx) || bx < 0 || isNaN(by) || by < 0) {
+                alert("Please enter valid Bezel X and Bezel Y gaps (0 or greater).");
+                return;
+            }
+
+            try {
+                var res = addScreenArrayGuides(comp, {
+                    screensX: sx,
+                    screensY: sy,
+                    screenW: sw,
+                    screenH: sh,
+                    bezelX: bx,
+                    bezelY: by,
+                    showOverlay: chkOverlay.value
+                });
+                lblStatus.text = "Guides: " + res.guideCount + " (bez " + res.bezelPxX.toFixed(1) + "x" + res.bezelPxY.toFixed(1) + "px)";
+            } catch (err) {
+                lblStatus.text = "Error: " + err.toString();
+                alert("EasyPixelMap error:\n" + err.toString());
+            }
+        };
+
+        btnClearGuides.onClick = function () {
+            var comp = app.project ? app.project.activeItem : null;
+            if (!comp || !(comp instanceof CompItem)) {
+                alert("Please open or select a composition in After Effects first.");
+                return;
+            }
+            try {
+                clearScreenArrayGuides(comp);
+                lblStatus.text = "Cleared guides on " + comp.name;
+            } catch (err) {
+                lblStatus.text = "Error: " + err.toString();
+                alert("EasyPixelMap error:\n" + err.toString());
+            }
+        };
 
         btnBuild.onClick = function () {
             var w = parseInt(inpW.text, 10);

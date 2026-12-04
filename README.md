@@ -14,6 +14,7 @@ A lightweight, dockable **Adobe After Effects** ScriptUI panel that generates pi
 - **Pixel-Exact X & Y Axis Rulers** — Clearly marks every `100px` (or custom `Step`) along both X (Top, Middle, Bottom) and Y (Left, Right), with **500px** lines highlighted in bold white and **1000px** lines in bold yellow. Automatic collision avoidance keeps X and Y labels clean at every intersection.
 - **30-Second Seamless Animated Loop** — Full-spectrum colour columns animated via `Color Balance (HLS)` through 5 exact 360° hue rotations over 30 seconds (`-1°/frame` at 60 fps, 6s per cycle) so you can verify frame pacing, sync, and colour uniformity with zero seam.
 - **Pixel-Aligned Checkerboard Modulation** — Soft-light checkerboard locked to `(0, 0)` at your exact grid step so every cell boundary is immediately distinct.
+- **Screen Array Bezel Guides** — Calculate and drop native After Effects guides (`comp.addGuide`) for multi-TV / LCD video walls (e.g. 3×2, 2×2, 4×2) from physical screen dimensions and bezel-to-bezel gaps, plus an optional non-rendering shaded bezel guide layer (`guideLayer = true`) that automatically hides on export.
 - **Clean AE Project Structure** — Reusable X/Y ruler strip precomps are automatically organized into an `EasyPixelMap Assets` folder, wrapped in a single undo group (`Cmd/Ctrl + Z`), and opened straight in your viewer.
 
 ---
@@ -55,6 +56,19 @@ In the **`COMP`** panel:
 | **FPS** | Composition frame rate | `60` |
 
 Click **Build Pixel Map** to generate the composition and open it in the viewer.
+
+### `SCREEN ARRAY` (Bezel Guides)
+
+Open or select any composition, then configure your physical TV/display array:
+
+| Field | Description | Default |
+| --- | --- | --- |
+| **TVs X / TVs Y** | Number of screens across and down | `3` × `2` |
+| **Scr W / Scr H** | Active screen width & height of one display (mm or inches) | `1209.6` × `680.4` |
+| **Bez X / Bez Y** | Total bezel-to-bezel gap between adjacent screens (same unit as Scr W/H; `0` for simple splits) | `3.5` × `3.5` |
+| **Shaded Bezel Guide Layer** | Adds a locked, non-rendering translucent bezel overlay (`guideLayer = true`) | On |
+
+Click **Add Guides** to calculate and place native After Effects vertical and horizontal bezel guides on the active comp (or **Clear Guides** to remove them).
 
 ---
 

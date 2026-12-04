@@ -65,8 +65,9 @@ Open or select any composition, then enter your TV array count and per-TV pixel 
 | --- | --- | --- |
 | **TVs X** | Number of screens horizontally | `2` |
 | **TVs Y** | Number of screens vertically | `2` |
-| **TV W** | Width of one TV in pixels | `1920` |
-| **TV H** | Height of one TV in pixels | `1080` |
+| **TV W** | Native width of one TV in pixels | `1920` |
+| **TV H** | Native height of one TV in pixels | `1080` |
+| **Scale** | `Fit (Uniform)` scales the array proportionally to the comp (great when pushing e.g. `2880×2160` to a `3×4` wall of `1920×1080` TVs), `Stretch to Comp` fills both axes, or `1:1 Pixels` places unscaled guides | `Fit (Uniform)` |
 
 Click **Add Guides** to place single-line native After Effects vertical and horizontal guides at each TV boundary (or **Clear Guides** to remove them).
 

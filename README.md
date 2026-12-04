@@ -59,14 +59,16 @@ Click **Build Pixel Map** to generate the composition and open it in the viewer.
 
 ### `SCREEN ARRAY` (Bezel Guides)
 
-Open or select any composition, then enter the number of screens in your array:
+Open or select any composition, then enter your TV array count and per-TV pixel dimensions:
 
 | Field | Description | Default |
 | --- | --- | --- |
-| **TVs X** | Number of screens horizontally | `3` |
+| **TVs X** | Number of screens horizontally | `2` |
 | **TVs Y** | Number of screens vertically | `2` |
+| **TV W** | Width of one TV in pixels | `1920` |
+| **TV H** | Height of one TV in pixels | `1080` |
 
-Click **Add Guides** to place single-line native After Effects vertical and horizontal guides at each screen bezel split (or **Clear Guides** to remove them).
+Click **Add Guides** to place single-line native After Effects vertical and horizontal guides at each TV boundary (or **Clear Guides** to remove them).
 
 ---
 

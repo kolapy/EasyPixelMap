@@ -475,6 +475,12 @@
 
         var cols = Math.max(1, Math.round(Number(opts.screensX) || 1));
         var rows = Math.max(1, Math.round(Number(opts.screensY) || 1));
+        var tvW = Number(opts.tvW);
+        var tvH = Number(opts.tvH);
+
+        if (isNaN(tvW) || tvW <= 0 || isNaN(tvH) || tvH <= 0) {
+            throw new Error("TV W and TV H must be greater than 0 pixels.");
+        }
 
         app.beginUndoGroup("Add Screen Array Guides (" + cols + "x" + rows + ")");
         try {
@@ -484,22 +490,28 @@
 
             var guideCount = 0;
 
-            // Vertical guides (orientationType 1 = vertical)
-            for (var c = 1; c < cols; c++) {
-                comp.addGuide(1, (comp.width * c) / cols);
-                guideCount += 1;
+            // Vertical guides (orientationType 1 = vertical) at each TV width boundary
+            for (var c = 1; c <= cols; c++) {
+                var xPos = c * tvW;
+                if (xPos > 0 && xPos < comp.width) {
+                    comp.addGuide(1, xPos);
+                    guideCount += 1;
+                }
             }
 
-            // Horizontal guides (orientationType 0 = horizontal)
-            for (var r = 1; r < rows; r++) {
-                comp.addGuide(0, (comp.height * r) / rows);
-                guideCount += 1;
+            // Horizontal guides (orientationType 0 = horizontal) at each TV height boundary
+            for (var r = 1; r <= rows; r++) {
+                var yPos = r * tvH;
+                if (yPos > 0 && yPos < comp.height) {
+                    comp.addGuide(0, yPos);
+                    guideCount += 1;
+                }
             }
 
             return {
                 guideCount: guideCount,
-                cellW: comp.width / cols,
-                cellH: comp.height / rows
+                totalW: cols * tvW,
+                totalH: rows * tvH
             };
         } finally {
             app.endUndoGroup();
@@ -569,11 +581,22 @@
         var rowCount = arrPanel.add("group");
         rowCount.orientation = "row";
         rowCount.add("statictext", undefined, "TVs X:").preferredSize.width = 44;
-        var inpArrX = rowCount.add("edittext", undefined, "3");
+        var inpArrX = rowCount.add("edittext", undefined, "2");
         inpArrX.preferredSize.width = 62;
         rowCount.add("statictext", undefined, "TVs Y:").preferredSize.width = 44;
         var inpArrY = rowCount.add("edittext", undefined, "2");
         inpArrY.preferredSize.width = 62;
+
+        var rowTvPx = arrPanel.add("group");
+        rowTvPx.orientation = "row";
+        rowTvPx.add("statictext", undefined, "TV W:").preferredSize.width = 44;
+        var inpTvW = rowTvPx.add("edittext", undefined, "1920");
+        inpTvW.preferredSize.width = 62;
+        inpTvW.helpTip = "Width of one TV in pixels";
+        rowTvPx.add("statictext", undefined, "TV H:").preferredSize.width = 44;
+        var inpTvH = rowTvPx.add("edittext", undefined, "1080");
+        inpTvH.preferredSize.width = 62;
+        inpTvH.helpTip = "Height of one TV in pixels";
 
         var rowArrBtns = arrPanel.add("group");
         rowArrBtns.orientation = "row";
@@ -596,18 +619,26 @@
             }
             var sx = parseInt(inpArrX.text, 10);
             var sy = parseInt(inpArrY.text, 10);
+            var tw = parseFloat(inpTvW.text);
+            var th = parseFloat(inpTvH.text);
 
             if (isNaN(sx) || sx < 1 || isNaN(sy) || sy < 1) {
                 alert("Please enter valid screen counts (at least 1).");
+                return;
+            }
+            if (isNaN(tw) || tw <= 0 || isNaN(th) || th <= 0) {
+                alert("Please enter valid TV W and TV H pixel dimensions.");
                 return;
             }
 
             try {
                 var res = addScreenArrayGuides(comp, {
                     screensX: sx,
-                    screensY: sy
+                    screensY: sy,
+                    tvW: tw,
+                    tvH: th
                 });
-                lblStatus.text = "Added " + res.guideCount + " guides (" + Math.round(res.cellW) + "x" + Math.round(res.cellH) + "px)";
+                lblStatus.text = "Added " + res.guideCount + " guides (array: " + Math.round(res.totalW) + "x" + Math.round(res.totalH) + "px)";
             } catch (err) {
                 lblStatus.text = "Error: " + err.toString();
                 alert("EasyPixelMap error:\n" + err.toString());
